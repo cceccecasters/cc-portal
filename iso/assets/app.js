@@ -1172,6 +1172,7 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
   // 桌機右側分類（依文件使用情境，非 ISO 章節）
   var FORM_GROUPS = [
     { t: "開發與變更", ids: ["FRM-EN-001", "FRM-QA-001", "FRM-QA-002"] },
+    { t: "模具管理", ids: ["FRM-MD-001"] },
     { t: "進料與供應商", ids: ["FRM-QA-004", "FRM-QA-010"] },
     { t: "製程與出貨", ids: ["FRM-QA-003", "FRM-QA-013"] },
     { t: "量測與不合格", ids: ["FRM-QA-005", "FRM-QA-006", "FRM-QA-007"] },

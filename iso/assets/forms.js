@@ -119,6 +119,9 @@ window.ISO_HISTORY = {
     ["1.0", "2026-11-09", "初版發行（依派工單規格欄位建立）", ""]
     ,["1.1", "2026-11-09", "電鍍顏色、材質改為自行填寫（取消下拉）", ""]
     ,["1.2", "2026-11-09", "型式與數量表格每列新增照片欄", ""]
+  ],
+  "FRM-MD-001": [
+    ["1.0", "2026-12-03", "初版發行（原稿版次 A/0，換算為系統一致的數字版次）", ""]
   ]
 };
 
@@ -1167,6 +1170,50 @@ sections: [
        hint: "包裝、標示、客戶特殊要求、是否需要樣品承認書…"},
       {h: "六、簽核", type: "sig", rows: ["業務承辦", "業務主管", "廠長／總經理"]},
       {h: "七、版本歷程", type: "history"}
+    ]
+  }
+  ,
+  {
+    id: "FRM-MD-001",
+    title: "模具進出廠管制單",
+    prefix: "MD",
+    version: "1.0",
+    effective: "2026-12-03",
+    clause: "ISO 9001:2015 §8.5.1 生產與服務提供的管制（模具／治具）、§8.5.4 財產（客戶財產）、§8.5.6 變更管制",
+    purpose: "模具進廠、出廠、委外維修、修改與返廠驗收之管制，並留下經手人員與放行責任",
+    listFields: [
+      { k: "s0.moldNo", l: "模具編號" },
+      { k: "s0.product", l: "產品型號" },
+      { k: "s0.vendor", l: "往來廠商" }
+    ],
+    sections: [
+      { h: "一、模具基本資料", type: "pairs", rows: [
+        [{k: "no", l: "單據編號", serial: true}, {k: "applyDate", l: "申請日期", type: "date", req: true}],
+        [{k: "moldNo", l: "模具編號", req: true}, {k: "moldName", l: "模具名稱"}],
+        [{k: "product", l: "產品型號"}, {k: "qty", l: "數量（組）"}],
+        [{k: "vendor", l: "往來廠商"}, {k: "contact", l: "聯絡人／電話"}]
+      ]},
+      { h: "二、模具所有權", type: "checks", k: "ownership", items: ["公司", "客戶", "廠商"] },
+      { h: "三、異動類別（可複選）", type: "checks", k: "changeType",
+        items: ["進廠", "出廠", "委外維修", "修改", "新模驗收", "歸還"] },
+      { h: "四、進出廠時程與人員", type: "pairs", rows: [
+        [{k: "outDate", l: "出廠日期", type: "date"}, {k: "dueBack", l: "預計返廠日", type: "date"}],
+        [{k: "handedBy", l: "交付人員"}, {k: "receivedBy", l: "接收人員"}]
+      ]},
+      { h: "五、異動原因／委外工作內容", type: "textarea", k: "reason", req: true,
+        hint: "委外工項、修改內容或維修項目；新模驗收請註明驗收基準" },
+      { h: "六、出廠前狀況", type: "checks", k: "preStatus",
+        items: ["正常", "損壞", "待維修"], other: true },
+      { h: "七、返廠驗收", type: "pairs", rows: [
+        [{k: "actualBack", l: "實際進／返廠日", type: "date"}, {k: "checkDate", l: "驗收日期", type: "date"}],
+        [{k: "inspector", l: "驗收人員"}, {k: "storage", l: "存放位置"}]
+      ]},
+      { h: "八、驗收結果", type: "checks", k: "result",
+        items: ["合格", "不合格", "待試模", "不適用"] },
+      { h: "九、驗收／異常處理紀錄", type: "textarea", k: "note", rows: 3,
+        hint: "須驗收之模具應於驗收合格後方可投入正式生產；不合格或待試模請記錄處理方式與後續追蹤" },
+      { h: "十、簽核", type: "sig", k: "sign", rows: ["廠務代表", "生管代表", "模具管理人", "廠長"] },
+      { h: "十一、版本歷程", type: "history" }
     ]
   }
 ];
