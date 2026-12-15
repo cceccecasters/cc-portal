@@ -852,6 +852,7 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
     state.viewRid = null;
     state.editingRid = null;
     state.recLocked = false;
+    if (location.hash.indexOf("/") > -1) history.replaceState(null, "", "#" + f.id);
     if (card) {
       card.querySelectorAll("[data-k]").forEach(function (el) {
         if (el.type === "radio" || el.type === "checkbox") el.checked = false;
@@ -964,6 +965,25 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
     return drawerRecords.filter(function (r) { return r.rid === rid; })[0];
   }
 
+  // 依網址上的 rid 還原紀錄（重新整理、直接貼連結都靠這支）
+  function restoreRid(form, rid) {
+    if (!rid) return;
+    setStatus("還原上次檢視的紀錄…", "");
+    withTimeout(STORE.list(form), 12000, "restore timeout").then(function (rows) {
+      drawerRecords = rows;
+      var rec = rows.filter(function (r) { return r.rid === rid; })[0];
+      if (!rec) {
+        setStatus("找不到上次檢視的紀錄（可能已被刪除），已回到表單", "warn");
+        setHash(null);
+        return;
+      }
+      loadRecordIntoForm(rec, false);
+      setStatus("已還原上次檢視的紀錄 " + (rec.no || ""), "ok");
+    }).catch(function () {
+      setStatus("還原紀錄失敗，請開歷史紀錄重新選擇", "warn");
+    });
+  }
+
   function loadRecordIntoForm(rec, edit) {
     show(rec.form);
     state.files = rec.files || {};
@@ -987,6 +1007,7 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
     } else {
       setStatus((edit ? "修改紀錄 " : "檢視紀錄 ") + (rec.no || ""), "ok");
     }
+    setHash(rec.rid);   // 重整後要回到同一筆，不能只記表單
     if (edit && !state.recLocked) {
       var first = document.querySelector('[data-form="' + rec.form + '"] [data-k]');
       if (first) first.focus();
@@ -1045,6 +1066,7 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
     state.viewRid = null;
     state.editingRid = null;
     state.recLocked = false;
+    setHash(null);
     applyRecMode();
     setStatus("已結束檢視（目前內容仍為該筆紀錄，可直接另存新紀錄）", "");
   }
@@ -1089,6 +1111,18 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
   }
 
   /* ---------- routing ---------- */
+  // 網址格式：#<formId> 或 #<formId>/<rid>（帶著目前檢視的紀錄，重整不會跳回別筆）
+  function hashTarget() {
+    var raw = location.hash.slice(1).split("?")[0];
+    var i = raw.indexOf("/");
+    return i < 0 ? { form: raw, rid: "" } : { form: raw.slice(0, i), rid: raw.slice(i + 1) };
+  }
+
+  function setHash(rid) {
+    var want = "#" + state.current + (rid ? "/" + rid : "");
+    if (location.hash !== want) history.replaceState(null, "", want);
+  }
+
   // 未選擇表單時的空白頁：登入後不再自動跳到第一張表單
   function showEmpty() {
     var main = document.querySelector("[data-main]");
@@ -1145,7 +1179,9 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
     document.querySelectorAll("[data-tab]").forEach(function (t) {
       t.classList.toggle("is-active", t.getAttribute("data-tab") === id);
     });
-    if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
+    // 同一張表單但帶著紀錄 id 時不要抹掉，否則重整就會掉回第一筆
+    var hNow = location.hash.slice(1);
+    if (hNow !== id && hNow.indexOf(id + "/") !== 0) history.replaceState(null, "", "#" + id);
     var f = formById(id);
     document.title = f.id + " " + f.title + " · " + META.companyCN;
     // 只有切換表單才清掉檢視／修改狀態；同表單重繪若清掉，存檔會變成新增一筆
@@ -1672,12 +1708,13 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
     }
 
     // 只有網址指定了有效表單才開它；沒有就停在空白頁，不預選第一張
-    var hash = location.hash.slice(1);
-    if (FORMS.some(function (f) { return f.id === hash; })) {
-      show(hash);
+    var target = hashTarget();
+    if (FORMS.some(function (f) { return f.id === target.form; })) {
+      show(target.form);
       var f = formById(state.current);
       var d = document.querySelector('[data-form="' + f.id + '"] [data-k="s0.applyDate"]');
       if (d && !d.value) d.value = today();
+      if (target.rid) restoreRid(target.form, target.rid);   // 重整後回到同一筆紀錄
     } else {
       showEmpty();
     }
@@ -1804,14 +1841,19 @@ function draftKey(formId) { return "iso:draft:" + (userName() || "共用") + ":"
     on("[data-save-hint]", "click", function () { saveNow(); });
 
     window.addEventListener("hashchange", function () {
-      var h = location.hash.slice(1);
-      if (!h) { showEmpty(); return; }
-      var known = FORMS.some(function (f) { return f.id === h; });
+      var t = hashTarget();
+      if (!t.form) { showEmpty(); return; }
+      var known = FORMS.some(function (f) { return f.id === t.form; });
       if (!known) {  // 無效 hash：留在原表單並把網址改回有效值
-        history.replaceState(null, "", "#" + state.current);
+        history.replaceState(null, "", "#" + (state.current || ""));
         return;
       }
-      if (h !== state.current) show(h);
+      if (t.form !== state.current) show(t.form);
+      if (t.rid) {
+        var rec = findRecord(t.rid);
+        if (rec) loadRecordIntoForm(rec, false);
+        else restoreRid(t.form, t.rid);
+      }
     });
   }
 
